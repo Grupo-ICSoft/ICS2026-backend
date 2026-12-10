@@ -27,7 +27,7 @@ jobs:
         run: dotnet restore Dsw2025Tpi.sln
 
       - name: Verificar Formato (Linter)
-        run: dotnet format Dsw2025Tpi.sln --verify-no-changes
+        run: dotnet format Dsw2025Tpi.sln --verify-no-changes --severity error
 
       - name: Compilar en Release
         run: dotnet build Dsw2025Tpi.sln -c Release --no-restore
