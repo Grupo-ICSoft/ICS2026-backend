@@ -37,11 +37,11 @@ public class Program
 
         builder.Services.AddControllers().AddJsonOptions(opt =>
         {
-            opt.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()); 
+            opt.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
 
         });
 
-        
+
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen(o =>
         {
@@ -75,12 +75,26 @@ public class Program
 
         builder.Services.AddHealthChecks();
 
-        builder.Services.AddDbContext<AuthenticateContext>(options =>
+        if (builder.Environment.IsEnvironment("Testing"))
         {
-            options.UseSqlServer(builder.Configuration.GetConnectionString("Dsw2025TpiEntities"));
-        });
+            builder.Services.AddDbContext<AuthenticateContext>(options =>
+            {
+                options.UseSqlite(
+                    builder.Configuration.GetConnectionString("AuthenticateConnection")
+                    ?? "Data Source=auth.db");
+            });
+        }
+        else
+        {
+            builder.Services.AddDbContext<AuthenticateContext>(options =>
+            {
+                options.UseSqlServer(
+                    builder.Configuration.GetConnectionString("Dsw2025TpiEntities"),
+                    sqlOptions => sqlOptions.EnableRetryOnFailure());
+            });
+        }
 
-        // --- AQU� EST� EL CAMBIO ---
+        // --- AQU EST EL CAMBIO ---
         builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
         {
             options.Password = new PasswordOptions
@@ -88,11 +102,11 @@ public class Program
                 RequiredLength = 8
             };
 
-          
+
         })
         .AddEntityFrameworkStores<AuthenticateContext>()
         .AddDefaultTokenProviders()
-        .AddErrorDescriber<SpanishIdentityErrorDescriber>(); 
+        .AddErrorDescriber<SpanishIdentityErrorDescriber>();
 
 
         var jwtConfig = builder.Configuration.GetSection("Jwt");
@@ -119,10 +133,23 @@ public class Program
             });
 
 
-        builder.Services.AddDbContext<Dsw2025TpiContext>(options =>
+        if (builder.Environment.IsEnvironment("Testing"))
         {
-            options.UseSqlServer(builder.Configuration.GetConnectionString("Dsw2025TpiEntities"));
-        });
+            builder.Services.AddDbContext<Dsw2025TpiContext>(options =>
+            {
+                options.UseSqlite(
+                    builder.Configuration.GetConnectionString("Dsw2025TpiEntities")
+                    ?? "Data Source=entities.db");
+            });
+        }
+        else
+        {
+            builder.Services.AddDbContext<Dsw2025TpiContext>(options =>
+            {
+                options.UseSqlServer(builder.Configuration.GetConnectionString("Dsw2025TpiEntities"), sqlOptions => sqlOptions.EnableRetryOnFailure());
+            });
+        }
+
 
         builder.Services.AddSingleton<JwtTokenService>();
         builder.Services.AddAuthorization();
@@ -136,7 +163,7 @@ public class Program
             options.AddPolicy("AllowFrontend",
                 policy =>
                 {
-                    policy.WithOrigins("http://localhost:5173") 
+                    policy.WithOrigins("http://localhost:5173")
                           .AllowAnyHeader()
                           .AllowAnyMethod()
                           .AllowCredentials();
@@ -153,10 +180,18 @@ public class Program
             try
             {
                 var authContext = services.GetRequiredService<AuthenticateContext>();
-                authContext.Database.Migrate();
-
                 var context = services.GetRequiredService<Dsw2025TpiContext>();
-                context.Database.Migrate();
+
+                if (app.Environment.IsEnvironment("Testing"))
+                {
+                    authContext.Database.EnsureCreated();
+                    context.Database.EnsureCreated();
+                }
+                else
+                {
+                    authContext.Database.Migrate();
+                    context.Database.Migrate();
+                }
 
                 var userManager = services.GetRequiredService<UserManager<IdentityUser>>();
                 var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
@@ -241,11 +276,10 @@ public class Program
             }
         }
         // Configure the HTTP request pipeline.
-        if (app.Environment.IsDevelopment())
-        {
-            app.UseSwagger();
-            app.UseSwaggerUI();
-        }
+
+        // Habilitar Swagger en todos los entornos
+        app.UseSwagger();
+        app.UseSwaggerUI();
 
         if (app.Environment.IsDevelopment())
         {
